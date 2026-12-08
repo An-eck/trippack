@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: packing, namespace: trippack, labels: { app: packing } }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: packing } }
+  template:
+    metadata:
+      labels: { app: packing }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8000", prometheus.io/path: /metrics }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001 }
+      containers:
+        - name: packing
+          image: trippack/packing:1.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8000 }]
+          env:
+            - { name: DB_SCHEMA, value: packing }
+            - { name: ROOT_PATH, value: /api/packing }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: trippack-secrets, key: PACKING_DB_URL } }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: trippack-secrets, key: JWT_SECRET } }
+            - name: RABBITMQ_URL
+              valueFrom: { secretKeyRef: { name: trippack-secrets, key: RABBITMQ_URL } }
+            - { name: CATALOG_URL, value: "http://catalog:8000" }
+            - { name: AUTH_URL, value: "http://auth:8000" }
+          readinessProbe: { httpGet: { path: /health, port: 8000 }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 20, periodSeconds: 15 }
+          resources: { requests: { cpu: 50m, memory: 96Mi }, limits: { cpu: 500m, memory: 256Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: packing, namespace: trippack }
+spec:
+  selector: { app: packing }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+# Горизонтальне масштабування: найбільш навантажений сервіс масштабується за CPU
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: packing, namespace: trippack }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: packing }
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }

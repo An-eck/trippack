@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TripPack — речі в поїздку</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2433; --muted:#6b7385; --accent:#2f6fed; --ok:#1e9e62; --line:#e3e6ec; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:24px; padding:14px 28px; background:var(--card); border-bottom:1px solid var(--line); }
+  header h1 { font-size:20px; margin:0; } header h1 span { color:var(--accent); }
+  nav button { background:none; border:none; font-size:15px; padding:8px 12px; border-radius:8px; cursor:pointer; color:var(--muted); }
+  nav button.active { background:#e9f0ff; color:var(--accent); font-weight:600; }
+  #user { margin-left:auto; color:var(--muted); font-size:14px; }
+  main { max-width:1000px; margin:24px auto; padding:0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+  input, select { padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:14px; }
+  button.primary { background:var(--accent); color:#fff; border:none; padding:9px 16px; border-radius:8px; cursor:pointer; font-size:14px; }
+  button.link { background:none; border:none; color:var(--accent); cursor:pointer; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:12px; }
+  .trip { cursor:pointer; } .trip h3 { margin:0 0 4px; font-size:17px; } .muted { color:var(--muted); font-size:13px; }
+  .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin-top:10px; } .bar div { height:100%; background:var(--ok); }
+  table { width:100%; border-collapse:collapse; font-size:14px; } td, th { padding:8px; border-bottom:1px solid var(--line); text-align:left; }
+  .tag { font-size:12px; padding:2px 8px; border-radius:10px; background:#eef1f6; color:var(--muted); }
+  .packed td { color:var(--muted); text-decoration:line-through; }
+  .error { color:#c62828; } .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trip<span>Pack</span></h1>
+  <nav id="nav" class="hidden">
+    <button data-view="trips" class="active">Мої поїздки</button>
+    <button data-view="templates">Шаблони</button>
+    <button data-view="catalog">Каталог речей</button>
+    <button data-view="analytics">Аналітика</button>
+    <button data-view="profile">Профіль</button>
+  </nav>
+  <div id="user"></div>
+</header>
+<main id="app"></main>
+<script src="app.js"></script>
+</body>
+</html>

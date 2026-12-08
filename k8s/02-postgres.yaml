@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: postgres-init, namespace: trippack }
+data:
+  01-init.sql: |
+    -- Database per Service: одна інстанція PostgreSQL, окрема схема та окремий користувач на кожен сервіс.
+    -- Кожен користувач має права лише на власну схему — сервіси не можуть читати чужі дані напряму.
+    CREATE USER auth_user      WITH PASSWORD 'auth_pass';
+    CREATE USER packing_user   WITH PASSWORD 'packing_pass';
+    CREATE USER catalog_user   WITH PASSWORD 'catalog_pass';
+    CREATE USER analytics_user WITH PASSWORD 'analytics_pass';
+    
+    CREATE SCHEMA auth      AUTHORIZATION auth_user;
+    CREATE SCHEMA packing   AUTHORIZATION packing_user;
+    CREATE SCHEMA catalog   AUTHORIZATION catalog_user;
+    CREATE SCHEMA analytics AUTHORIZATION analytics_user;
+    
+    REVOKE ALL ON SCHEMA public FROM PUBLIC;
+    ALTER ROLE auth_user      SET search_path = auth;
+    ALTER ROLE packing_user   SET search_path = packing;
+    ALTER ROLE catalog_user   SET search_path = catalog;
+    ALTER ROLE analytics_user SET search_path = analytics;
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: postgres, namespace: trippack }
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: { matchLabels: { app: postgres } }
+  template:
+    metadata: { labels: { app: postgres } }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - { name: POSTGRES_DB, value: trippack }
+            - { name: POSTGRES_USER, value: postgres }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: trippack-secrets, key: POSTGRES_PASSWORD } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe: { exec: { command: ["pg_isready", "-U", "postgres"] }, periodSeconds: 5 }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
+      volumes:
+        - name: init
+          configMap: { name: postgres-init }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 2Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: postgres, namespace: trippack }
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432 }]

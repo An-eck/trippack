@@ -1,0 +1,110 @@
+# TripPack — мікросервісний застосунок «Речі в поїздку».
+# Запуск: cp .env.example .env && docker compose up --build
+# Фронтенд + API Gateway: http://localhost:8080 · RabbitMQ: http://localhost:15672 · Grafana: http://localhost:3000
+name: trippack
+
+x-service: &service
+  restart: unless-stopped
+  networks: [backend]
+  depends_on:
+    postgres: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: trippack
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d trippack"]
+      interval: 5s
+      retries: 10
+    networks: [backend]
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-trippack}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-trippack}
+    command: sh -c "rabbitmq-plugins enable --offline rabbitmq_prometheus && rabbitmq-server"
+    ports: ["15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 10
+    networks: [backend]
+
+  auth:
+    <<: *service
+    build: ./services/auth
+    environment:
+      DATABASE_URL: postgresql+psycopg2://auth_user:auth_pass@postgres:5432/trippack
+      DB_SCHEMA: auth
+      ROOT_PATH: /api/auth
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-trippack}:${RABBITMQ_PASSWORD:-trippack}@rabbitmq:5672/%2F
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@trippack.local}
+
+  packing:
+    <<: *service
+    build: ./services/packing
+    environment:
+      DATABASE_URL: postgresql+psycopg2://packing_user:packing_pass@postgres:5432/trippack
+      DB_SCHEMA: packing
+      ROOT_PATH: /api/packing
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-trippack}:${RABBITMQ_PASSWORD:-trippack}@rabbitmq:5672/%2F
+      CATALOG_URL: http://catalog:8000
+      AUTH_URL: http://auth:8000
+
+  catalog:
+    <<: *service
+    build: ./services/catalog
+    environment:
+      DATABASE_URL: postgresql+psycopg2://catalog_user:catalog_pass@postgres:5432/trippack
+      DB_SCHEMA: catalog
+      ROOT_PATH: /api/catalog
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+
+  analytics:
+    <<: *service
+    build: ./services/analytics
+    environment:
+      DATABASE_URL: postgresql+psycopg2://analytics_user:analytics_pass@postgres:5432/trippack
+      DB_SCHEMA: analytics
+      ROOT_PATH: /api/analytics
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-trippack}:${RABBITMQ_PASSWORD:-trippack}@rabbitmq:5672/%2F
+
+  gateway:
+    build: { context: ., dockerfile: gateway/Dockerfile }
+    ports: ["8080:80"]
+    depends_on: [auth, packing, catalog, analytics]
+    networks: [backend]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    volumes: ["./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    networks: [backend]
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+    volumes: ["./infra/grafana/provisioning:/etc/grafana/provisioning:ro"]
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+    networks: [backend]
+
+networks:
+  backend:
+
+volumes:
+  pgdata:

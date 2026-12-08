@@ -1,0 +1,69 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: prometheus-config, namespace: trippack }
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 10s
+    scrape_configs:
+      - job_name: trippack-services
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["auth:8000", "packing:8000", "catalog:8000", "analytics:8000"]
+      - job_name: rabbitmq
+        static_configs:
+          - targets: ["rabbitmq:15692"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: prometheus, namespace: trippack }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: prometheus } }
+  template:
+    metadata: { labels: { app: prometheus } }
+    spec:
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v2.54.1
+          args: ["--config.file=/etc/prometheus/prometheus.yml"]
+          ports: [{ containerPort: 9090 }]
+          volumeMounts: [{ name: cfg, mountPath: /etc/prometheus }]
+      volumes: [{ name: cfg, configMap: { name: prometheus-config } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: prometheus, namespace: trippack }
+spec:
+  selector: { app: prometheus }
+  ports: [{ port: 9090 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: grafana, namespace: trippack }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: grafana } }
+  template:
+    metadata: { labels: { app: grafana } }
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:11.2.0
+          ports: [{ containerPort: 3000 }]
+          volumeMounts:
+            - { name: datasources, mountPath: /etc/grafana/provisioning/datasources }
+            - { name: dashboards, mountPath: /etc/grafana/provisioning/dashboards }
+      volumes:
+        - name: datasources
+          configMap: { name: grafana-datasources }
+        - name: dashboards
+          configMap: { name: grafana-dashboards }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: grafana, namespace: trippack }
+spec:
+  type: NodePort
+  selector: { app: grafana }
+  ports: [{ port: 3000, nodePort: 30300 }]

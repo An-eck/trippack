@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: auth, namespace: trippack, labels: { app: auth } }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: auth } }
+  template:
+    metadata:
+      labels: { app: auth }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8000", prometheus.io/path: /metrics }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001 }
+      containers:
+        - name: auth
+          image: trippack/auth:1.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8000 }]
+          env:
+            - { name: DB_SCHEMA, value: auth }
+            - { name: ROOT_PATH, value: /api/auth }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: trippack-secrets, key: AUTH_DB_URL } }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: trippack-secrets, key: JWT_SECRET } }
+            - name: RABBITMQ_URL
+              valueFrom: { secretKeyRef: { name: trippack-secrets, key: RABBITMQ_URL } }
+          readinessProbe: { httpGet: { path: /health, port: 8000 }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 20, periodSeconds: 15 }
+          resources: { requests: { cpu: 50m, memory: 96Mi }, limits: { cpu: 500m, memory: 256Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: auth, namespace: trippack }
+spec:
+  selector: { app: auth }
+  ports: [{ port: 8000, targetPort: 8000 }]
