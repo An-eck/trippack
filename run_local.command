@@ -17,11 +17,11 @@ export RABBITMQ_URL="amqp://guest:guest@127.0.0.1:5672/%2F"
 export CATALOG_URL="http://127.0.0.1:8003" AUTH_URL="http://127.0.0.1:8001"
 
 echo "Тести сервісів:"
-for s in auth packing catalog analytics; do (cd services/$s && python -m pytest -q 2>&1 | tail -1 | sed "s/^/  $s: /"); done
+for s in auth packing catalog analytics weather; do (cd services/$s && python -m pytest -q 2>&1 | tail -1 | sed "s/^/  $s: /"); done
 
 trap 'kill 0' EXIT
 port=8001
-for s in auth packing catalog analytics; do
+for s in auth packing catalog analytics weather; do
   (cd services/$s && DATABASE_URL="sqlite:///$(pwd)/../../.local/$s.db" ROOT_PATH="/api/$s" \
      uvicorn app.main:app --port $port --log-level warning) &
   port=$((port+1))

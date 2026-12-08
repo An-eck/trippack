@@ -1,12 +1,12 @@
 """Локальний запуск без Docker: простий шлюз на стандартній бібліотеці Python.
-Віддає фронтенд і проксує /api/<сервіс>/... на сервіси, запущені uvicorn на портах 8001–8004
+Віддає фронтенд і проксує /api/<сервіс>/... на сервіси, запущені uvicorn на портах 8001–8005
 (повторює маршрутизацію nginx з gateway/nginx.conf)."""
 import http.server
 import os
 import urllib.error
 import urllib.request
 
-ROUTES = {"auth": 8001, "packing": 8002, "catalog": 8003, "analytics": 8004}
+ROUTES = {"auth": 8001, "packing": 8002, "catalog": 8003, "analytics": 8004, "weather": 8005}
 FRONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend")
 
 

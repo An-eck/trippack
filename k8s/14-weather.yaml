@@ -1,0 +1,33 @@
+# weather-service: без БД, звертається лише до зовнішнього Open-Meteo API
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: weather, namespace: trippack, labels: { app: weather } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: weather } }
+  template:
+    metadata:
+      labels: { app: weather }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8000", prometheus.io/path: /metrics }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001 }
+      containers:
+        - name: weather
+          image: trippack/weather:1.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8000 }]
+          env:
+            - { name: ROOT_PATH, value: /api/weather }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: trippack-secrets, key: JWT_SECRET } }
+          readinessProbe: { httpGet: { path: /health, port: 8000 }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 20, periodSeconds: 15 }
+          resources: { requests: { cpu: 25m, memory: 64Mi }, limits: { cpu: 300m, memory: 192Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: weather, namespace: trippack }
+spec:
+  selector: { app: weather }
+  ports: [{ port: 8000, targetPort: 8000 }]

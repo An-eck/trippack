@@ -12,6 +12,7 @@
 | `services/packing` | FastAPI | поїздки, списки речей, «спаковано», копіювання, шаблони, автозаповнення, спільний доступ |
 | `services/catalog` | FastAPI | категорії речей, типи поїздок, рекомендований набір речей, класифікація речі |
 | `services/analytics` | FastAPI + споживач RabbitMQ | статистика та поради щодо оптимізації списків (дані лише з подій) |
+| `services/weather` | FastAPI, без БД | прогноз погоди на дати поїздки за містом (Open-Meteo, кеш, поради щодо речей) |
 | `gateway` | nginx | API Gateway (`/api/<сервіс>/...`) + статичний фронтенд |
 | `frontend` | HTML + JS | один вебзастосунок, кожен пункт меню звертається до окремого сервісу |
 | PostgreSQL 16 | | одна інстанція, окрема схема й окремий користувач на кожен сервіс |
@@ -26,7 +27,7 @@ docker compose up --build
 ```
 
 * застосунок: http://localhost:8080 (перший зареєстрований користувач отримує роль admin)
-* Swagger кожного сервісу: http://localhost:8080/api/auth/docs, `/api/packing/docs`, `/api/catalog/docs`, `/api/analytics/docs`
+* Swagger кожного сервісу: http://localhost:8080/api/auth/docs, `/api/packing/docs`, `/api/catalog/docs`, `/api/analytics/docs`, `/api/weather/docs`
 * RabbitMQ: http://localhost:15672 · Grafana: http://localhost:3000 (admin / admin)
 
 ## Розгортання в k3s
@@ -38,7 +39,7 @@ docker compose up --build
 ## Тести
 
 ```bash
-cd services/packing && pip install -r requirements.txt pytest && pytest -q   # аналогічно для auth, catalog, analytics
+cd services/packing && pip install -r requirements.txt pytest && pytest -q   # аналогічно для auth, catalog, analytics, weather
 ```
 
 Спільні модулі (`security.py`, `db.py`, `events.py`, `metrics.py`) лежать у `services/_common` і копіюються

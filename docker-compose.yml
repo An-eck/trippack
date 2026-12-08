@@ -81,10 +81,18 @@ services:
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-trippack}:${RABBITMQ_PASSWORD:-trippack}@rabbitmq:5672/%2F
 
+  weather:
+    build: ./services/weather
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      ROOT_PATH: /api/weather
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+
   gateway:
     build: { context: ., dockerfile: gateway/Dockerfile }
     ports: ["8080:80"]
-    depends_on: [auth, packing, catalog, analytics]
+    depends_on: [auth, packing, catalog, analytics, weather]
     networks: [backend]
     restart: unless-stopped
 

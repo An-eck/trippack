@@ -1,5 +1,5 @@
 // Фронтенд TripPack: кожен пункт меню звертається до окремого мікросервісу через API Gateway.
-const API = { auth: '/api/auth', packing: '/api/packing', catalog: '/api/catalog', analytics: '/api/analytics' };
+const API = { auth: '/api/auth', packing: '/api/packing', catalog: '/api/catalog', analytics: '/api/analytics', weather: '/api/weather' };
 const CAT = { clothes: 'Одяг', tech: 'Техніка', documents: 'Документи', hygiene: 'Гігієна', medicine: 'Аптечка', food: 'Їжа', gear: 'Спорядження', other: 'Інше' };
 const TYPES = { beach: 'Море', business: 'Ділова', hiking: 'Похід', ski: 'Гірськолижна', city: 'Місто', camping: 'Кемпінг' };
 const app = document.getElementById('app');
@@ -70,7 +70,7 @@ function show(view) {
 async function renderTrips(templates) {
   const trips = await call('packing', `/trips?templates=${templates}`);
   app.innerHTML = `${templates ? '' : `<div class="card"><h2>Нова поїздка</h2><div class="row">
-      <input id="tt" placeholder="Назва"><input id="td" placeholder="Куди">
+      <input id="tt" placeholder="Назва"><input id="td" placeholder="Місто (для прогнозу погоди)">
       <select id="ty">${opts(TYPES, 'city')}</select><input id="ts" type="date"><input id="te" type="date">
       <label><input type="checkbox" id="ta" checked> заповнити автоматично</label>
       <button class="primary" id="tc">Створити</button></div><p class="error" id="terr"></p></div>`}
@@ -99,6 +99,7 @@ async function renderTrip(id, filter = '') {
     ${t.can_edit ? `<div class="row"><input id="in" placeholder="Річ"><select id="ic">${opts(CAT, 'other')}</select>
       <input id="iq" type="number" min="1" value="1" style="width:70px"><button class="primary" id="ia">Додати</button></div>` : ''}
     </div>
+    <div class="card" id="wx"><h3>🌤️ Погода</h3><p class="muted">Завантажую прогноз…</p></div>
     ${Object.entries(groups).map(([c, items]) => `<div class="card"><h3>${CAT[c] || c}</h3><table>${items.map(i => `
       <tr class="${i.packed ? 'packed' : ''}"><td style="width:30px"><input type="checkbox" data-pack="${i.id}" ${i.packed ? 'checked' : ''} ${t.can_edit ? '' : 'disabled'}></td>
       <td>${esc(i.name)}</td><td>× ${i.quantity}</td>
@@ -119,9 +120,42 @@ async function renderTrip(id, filter = '') {
   }
   cp.onclick = async () => { const title = prompt('Назва нової поїздки', t.title + ' (копія)'); if (title) { const n = await call('packing', `/trips/${id}/copy`, { method: 'POST', body: { title, only_used: confirm('Копіювати лише речі, що знадобились?') } }); renderTrip(n.id); } };
   tpl.onclick = async () => { await call('packing', `/trips/${id}/save-as-template`, { method: 'POST' }); show('templates'); };
+  renderWeather(t, filter);
   sb.onclick = async () => { try { const r = await call('packing', `/trips/${id}/shares`, { method: 'POST', body: { username: su.value, can_edit: se.checked } }); sm.textContent = `Доступ надано: ${r.username}`; } catch (e) { sm.textContent = e.message; } };
 }
 const in_ = () => document.getElementById('in');
+
+// ---------- погода (weather-service) ----------
+const WD = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+const fmtDay = s => { const d = new Date(s + 'T00:00'); return `${WD[d.getDay()]}, ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const deg = v => v == null ? '–' : `${Math.round(v)}°`;
+async function renderWeather(t, filter) {
+  const box = document.getElementById('wx'); if (!box) return;
+  const cityForm = (val = '') => t.can_edit ? `<div class="row"><input id="wc" placeholder="Місто" value="${esc(val)}"><button class="link" id="wcs">оновити місто</button></div>` : '';
+  const bindCity = () => { const b = document.getElementById('wcs'); if (b) b.onclick = async () => {
+    await call('packing', `/trips/${t.id}`, { method: 'PATCH', body: { destination: document.getElementById('wc').value } }); renderTrip(t.id, filter); }; };
+  if (!t.destination) { box.innerHTML = `<h3>🌤️ Погода</h3><p class="muted">Вкажіть місто поїздки, щоб побачити прогноз.</p>${cityForm()}`; bindCity(); return; }
+  const p = new URLSearchParams({ city: t.destination });
+  if (t.start_date) p.set('start', t.start_date); if (t.end_date) p.set('end', t.end_date);
+  let w;
+  try { w = await call('weather', '/forecast?' + p); }
+  catch (e) { box.innerHTML = `<h3>🌤️ Погода</h3><p class="muted">${esc(e.message)}</p>${cityForm(t.destination)}`; bindCity(); return; }
+  const have = new Set(t.items.map(i => i.name.toLowerCase()));
+  const hints = w.hints.filter(h => !have.has(h.name.toLowerCase()));
+  box.innerHTML = `<div class="row" style="justify-content:space-between"><h3 style="margin:0">🌤️ Погода: ${esc(w.place.name)}${w.place.country ? ', ' + esc(w.place.country) : ''}</h3>
+      <span class="muted">джерело: <a href="https://open-meteo.com/" target="_blank" rel="noopener">${esc(w.source)}</a></span></div>
+    ${w.message ? `<p class="muted">${esc(w.message)}</p>` : ''}
+    ${w.days.length ? `<div class="wx-days">${w.days.map(d => `<div class="wx-day"><div class="muted">${fmtDay(d.date)}</div>
+      <div class="wx-ico" title="${esc(d.description)}">${d.icon}</div><div><b>${deg(d.t_max)}</b> <span class="muted">${deg(d.t_min)}</span></div>
+      <div class="muted">${esc(d.description)}</div><div class="muted">💧 ${d.precipitation_probability ?? '–'}% · 💨 ${d.wind_kmh == null ? '–' : Math.round(d.wind_kmh)} км/год</div></div>`).join('')}</div>` : ''}
+    ${hints.length ? `<h4 style="margin:14px 0 6px">Варто взяти з огляду на погоду</h4>${hints.map((h, i) => `<div class="row"><span>${esc(h.name)}</span><span class="muted">— ${esc(h.reason)}</span>
+      ${t.can_edit ? `<button class="link" data-hint="${i}">+ додати</button>` : ''}</div>`).join('')}` : ''}
+    ${cityForm(t.destination)}`;
+  bindCity();
+  box.querySelectorAll('[data-hint]').forEach(el => el.onclick = async () => {
+    const h = hints[+el.dataset.hint];
+    await call('packing', `/trips/${t.id}/items`, { method: 'POST', body: { name: h.name, category: h.category, quantity: 1 } }); renderTrip(t.id, filter); });
+}
 
 // ---------- каталог (catalog-service) ----------
 async function renderCatalog() {

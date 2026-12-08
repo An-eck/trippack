@@ -1,0 +1,56 @@
+# Запуск: cd services/weather && pip install -r requirements.txt pytest httpx && pytest -q
+# Зовнішній API Open-Meteo підмінено фіктивною функцією, тести працюють без інтернету.
+import os
+from datetime import date, datetime, timedelta, timezone
+os.environ["JWT_SECRET"] = "test-secret"
+import jwt
+from fastapi.testclient import TestClient
+import app.main as m
+
+TODAY = date.today()
+now = datetime.now(timezone.utc)
+H = {"Authorization": "Bearer " + jwt.encode({"sub": "1", "username": "anna", "role": "user", "type": "access",
+                                               "iss": "trippack-auth", "iat": now, "exp": now + timedelta(minutes=5)},
+                                              "test-secret", algorithm="HS256")}
+CALLS = []
+
+
+def fake_fetch(url, params):
+    CALLS.append(url)
+    if url == m.GEO_URL:
+        if params["name"].lower() == "атлантида":
+            return {}
+        return {"results": [{"name": "Львів", "country": "Україна", "admin1": "Львівська область",
+                             "latitude": 49.84, "longitude": 24.02, "timezone": "Europe/Kyiv"}]}
+    days = [(TODAY + timedelta(days=i)).isoformat() for i in range(16)]
+    return {"daily": {"time": days, "weather_code": [63] * 3 + [0] * 13,
+                      "temperature_2m_max": [3.0] * 16, "temperature_2m_min": [-4.0] * 16,
+                      "precipitation_sum": [5.0] * 3 + [0.0] * 13, "precipitation_probability_max": [90] * 3 + [5] * 13,
+                      "wind_speed_10m_max": [12.0] * 16}}
+
+
+m.fetch_json = fake_fetch
+client = TestClient(m.app)
+
+
+def test_forecast_for_trip_dates_and_hints():
+    r = client.get(f"/forecast?city=Львів&start={TODAY}&end={TODAY + timedelta(days=4)}", headers=H)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["available"] and len(body["days"]) == 5 and body["place"]["name"] == "Львів"
+    assert body["days"][0]["description"] == "Дощ"
+    names = {h["name"] for h in body["hints"]}
+    assert {"Парасолька", "Шапка і рукавички"} <= names
+
+
+def test_dates_beyond_horizon_and_cache():
+    CALLS.clear()
+    far = TODAY + timedelta(days=40)
+    body = client.get(f"/forecast?city=львів&start={far}&end={far + timedelta(days=3)}", headers=H).json()
+    assert not body["available"] and "ще недоступний" in body["message"]
+    assert CALLS == []  # геокодування і прогноз узято з кешу
+
+
+def test_unknown_city_and_auth():
+    assert client.get("/forecast?city=Атлантида", headers=H).status_code == 404
+    assert client.get("/forecast?city=Львів").status_code == 401
