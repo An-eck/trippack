@@ -11,6 +11,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from datetime import date, timedelta
 
 from fastapi import Depends, FastAPI, HTTPException, Query
@@ -22,6 +23,9 @@ from .security import CurrentUser, get_current_user
 SERVICE = "weather-service"
 GEO_URL = os.getenv("GEOCODING_URL", "https://geocoding-api.open-meteo.com/v1/search")
 FORECAST_URL = os.getenv("FORECAST_URL", "https://api.open-meteo.com/v1/forecast")
+ARCHIVE_URL = os.getenv("ARCHIVE_URL", "https://archive-api.open-meteo.com/v1/archive")
+CLIMATE_YEARS = 3          # для дат поза горизонтом — середнє за ці дати за 3 попередні роки
+CLIMATE_MAX_DAYS = 21
 HORIZON_DAYS = 16          # Open-Meteo дає прогноз на 16 днів, включно з сьогодні
 GEO_TTL, FORECAST_TTL = 24 * 3600, 30 * 60
 TIMEOUT = float(os.getenv("WEATHER_TIMEOUT", "6"))
@@ -79,6 +83,7 @@ class Day(BaseModel):
     code: int | None
     description: str
     icon: str
+    kind: str = "forecast"   # forecast — прогноз; climate — орієнтовно, середнє за минулі роки
 
 
 class Hint(BaseModel):
@@ -92,6 +97,7 @@ class Forecast(BaseModel):
     source: str = "Open-Meteo.com"
     available: bool
     message: str = ""
+    climate_note: str = ""
     horizon_end: date
     days: list[Day]
     hints: list[Hint]
@@ -130,6 +136,51 @@ def daily(place: Place) -> list[Day]:
                             wind_kmh=d["wind_speed_10m_max"][i], code=code, description=desc, icon=icon))
         return days
     return cached(f"fc:{place.latitude:.3f},{place.longitude:.3f}", FORECAST_TTL, load)
+
+
+def _shift_year(d: date, years: int) -> date | None:
+    try:
+        return d.replace(year=d.year - years)
+    except ValueError:      # 29 лютого
+        return None
+
+
+def climate(place: Place, start: date, end: date) -> list[Day]:
+    """Орієнтовна погода: середні значення на ті самі дати за CLIMATE_YEARS попередніх років
+    (Open-Meteo Historical Weather API). Використовується, коли прогнозу на дати ще немає."""
+    end = min(end, start + timedelta(days=CLIMATE_MAX_DAYS - 1))
+    per_day: dict[date, list[dict]] = {}
+    last_avail = date.today() - timedelta(days=7)   # архів оновлюється із затримкою в кілька днів
+    for k in range(1, CLIMATE_YEARS + 2):
+        s, e = _shift_year(start, k) or start - timedelta(days=365 * k), _shift_year(end, k) or end - timedelta(days=365 * k)
+        if e > last_avail:
+            continue
+        def load(s=s, e=e):
+            return fetch_json(ARCHIVE_URL, {
+                "latitude": place.latitude, "longitude": place.longitude, "timezone": place.timezone,
+                "start_date": s.isoformat(), "end_date": e.isoformat(),
+                "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max"})["daily"]
+        d = cached(f"ar:{place.latitude:.3f},{place.longitude:.3f}:{s}:{e}", 24 * 3600, load)
+        for i, ds in enumerate(d["time"]):
+            target = start + (date.fromisoformat(ds) - s)
+            per_day.setdefault(target, []).append({key: d[key][i] for key in d if key != "time"})
+        if max((len(v) for v in per_day.values()), default=0) >= CLIMATE_YEARS:
+            break
+    days = []
+    for day in sorted(per_day):
+        rows = per_day[day]
+        avg = lambda key: (round(sum(r[key] for r in rows if r[key] is not None) / n, 1)
+                           if (n := sum(r[key] is not None for r in rows)) else None)
+        codes = [r["weather_code"] for r in rows if r["weather_code"] is not None]
+        wet = sum((r["precipitation_sum"] or 0) >= 1 for r in rows)
+        code = Counter(codes).most_common(1)[0][0] if codes else None
+        if code is not None and wet * 2 < len(rows) and (code in RAIN_CODES or code in SNOW_CODES):
+            code = 2           # опади були лише в меншості років — показуємо «мінлива хмарність»
+        desc, icon = WMO.get(code, ("—", "🌡️"))
+        days.append(Day(date=day, t_min=avg("temperature_2m_min"), t_max=avg("temperature_2m_max"),
+                        precipitation_mm=avg("precipitation_sum"), precipitation_probability=round(100 * wet / len(rows)),
+                        wind_kmh=avg("wind_speed_10m_max"), code=code, description=desc, icon=icon, kind="climate"))
+    return days
 
 
 def packing_hints(days: list[Day]) -> list[Hint]:
@@ -172,6 +223,7 @@ def forecast(city: str = Query(..., min_length=2, max_length=100), start: date |
     except (urllib.error.URLError, TimeoutError, KeyError, ValueError):
         raise HTTPException(503, "Сервіс прогнозу погоди тимчасово недоступний")
     first = all_days[0].date if all_days else date.today()
+    climate_note = ""
     horizon_end = first + timedelta(days=HORIZON_DAYS - 1)
     if start and end and end < start:
         raise HTTPException(422, "Дата кінця раніша за дату початку")
@@ -189,5 +241,16 @@ def forecast(city: str = Query(..., min_length=2, max_length=100), start: date |
             message = f"Прогноз є лише до {horizon_end:%d.%m.%Y}; решта днів з’явиться пізніше"
         else:
             message = ""
-    return Forecast(place=place, available=bool(days), message=message, horizon_end=horizon_end,
-                    days=days, hints=packing_hints(days))
+        # дні поїздки, на які прогнозу ще немає, доповнюємо орієнтовною погодою за минулі роки
+        c_start = max(start, horizon_end + timedelta(days=1))
+        if end >= first and end >= c_start:
+            try:
+                extra = climate(place, c_start, end)
+            except (urllib.error.URLError, TimeoutError, KeyError, ValueError):
+                extra = []
+            if extra:
+                days = days + extra
+                climate_note = (f"Дні з позначкою «орієнтовно» — це не прогноз, а середня погода на ці дати "
+                                f"за {CLIMATE_YEARS} попередні роки. Точний прогноз з’явиться за 16 днів до дати.")
+    return Forecast(place=place, available=bool(days), message=message, climate_note=climate_note,
+                    horizon_end=horizon_end, days=days, hints=packing_hints(days))

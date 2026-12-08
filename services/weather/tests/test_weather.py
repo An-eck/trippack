@@ -22,6 +22,12 @@ def fake_fetch(url, params):
             return {}
         return {"results": [{"name": "Львів", "country": "Україна", "admin1": "Львівська область",
                              "latitude": 49.84, "longitude": 24.02, "timezone": "Europe/Kyiv"}]}
+    if url == m.ARCHIVE_URL:  # історичні дані: тепло, без опадів
+        a, b = date.fromisoformat(params["start_date"]), date.fromisoformat(params["end_date"])
+        ds = [(a + timedelta(days=i)).isoformat() for i in range((b - a).days + 1)]
+        n = len(ds)
+        return {"daily": {"time": ds, "weather_code": [1] * n, "temperature_2m_max": [28.0] * n,
+                          "temperature_2m_min": [16.0] * n, "precipitation_sum": [0.0] * n, "wind_speed_10m_max": [10.0] * n}}
     days = [(TODAY + timedelta(days=i)).isoformat() for i in range(16)]
     return {"daily": {"time": days, "weather_code": [63] * 3 + [0] * 13,
                       "temperature_2m_max": [3.0] * 16, "temperature_2m_min": [-4.0] * 16,
@@ -54,8 +60,17 @@ def test_dates_beyond_horizon_and_cache():
     CALLS.clear()
     far = TODAY + timedelta(days=40)
     body = client.get(f"/forecast?city=львів&start={far}&end={far + timedelta(days=3)}", headers=H).json()
-    assert not body["available"] and "ще недоступний" in body["message"]
-    assert CALLS == []  # геокодування і прогноз узято з кешу
+    assert "ще недоступний" in body["message"] and body["climate_note"]
+    assert len(body["days"]) == 4 and all(d["kind"] == "climate" for d in body["days"])
+    assert body["days"][0]["t_max"] == 28.0 and "Сонцезахисний крем" in {h["name"] for h in body["hints"]}
+    assert m.GEO_URL not in CALLS and m.FORECAST_URL not in CALLS  # геокодування і прогноз узято з кешу
+    assert CALLS.count(m.ARCHIVE_URL) == 3                           # середнє за 3 роки
+
+
+def test_partial_horizon_is_filled_with_climate():
+    body = client.get(f"/forecast?city=Львів&start={TODAY + timedelta(days=14)}&end={TODAY + timedelta(days=19)}", headers=H).json()
+    kinds = [d["kind"] for d in body["days"]]
+    assert kinds == ["forecast"] * 2 + ["climate"] * 4
 
 
 def test_unknown_city_and_auth():

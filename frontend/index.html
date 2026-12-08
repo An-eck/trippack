@@ -28,6 +28,19 @@
   .wx-days { display:flex; gap:10px; overflow-x:auto; padding:6px 0; }
   .wx-day { min-width:118px; border:1px solid var(--line); border-radius:10px; padding:10px; text-align:center; background:#fbfcfe; font-size:14px; }
   .wx-ico { font-size:30px; margin:4px 0; }
+  .wx-day.climate { border-style:dashed; background:#fff; }
+  .wx-badge { display:inline-block; font-size:11px; padding:1px 7px; margin-top:4px; border-radius:8px; background:#fff4e5; color:#b25e00; }
+  .wx-note { font-size:13px; color:#7a5a1d; background:#fff8ec; border-radius:8px; padding:8px 12px; }
+  /* таблиці речей: однакові колонки в усіх категоріях */
+  table.items { table-layout:fixed; }
+  table.items col.c-chk { width:44px; } table.items col.c-qty { width:80px; }
+  table.items col.c-used { width:170px; } table.items col.c-del { width:96px; }
+  table.items td { vertical-align:middle; padding:10px 8px; }
+  table.items td.name { overflow-wrap:anywhere; } table.items td.qty { color:var(--muted); white-space:nowrap; }
+  table.items td.del { text-align:right; } table.items select { width:100%; }
+  table.items tr:last-child td { border-bottom:none; }
+  table.items input[type=checkbox] { width:18px; height:18px; accent-color:var(--ok); cursor:pointer; }
+  .card h3 .muted { font-weight:400; margin-left:6px; }
   .error { color:#c62828; } .hidden { display:none; }
 </style>
 </head>

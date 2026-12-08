@@ -100,11 +100,12 @@ async function renderTrip(id, filter = '') {
       <input id="iq" type="number" min="1" value="1" style="width:70px"><button class="primary" id="ia">Додати</button></div>` : ''}
     </div>
     <div class="card" id="wx"><h3>🌤️ Погода</h3><p class="muted">Завантажую прогноз…</p></div>
-    ${Object.entries(groups).map(([c, items]) => `<div class="card"><h3>${CAT[c] || c}</h3><table>${items.map(i => `
-      <tr class="${i.packed ? 'packed' : ''}"><td style="width:30px"><input type="checkbox" data-pack="${i.id}" ${i.packed ? 'checked' : ''} ${t.can_edit ? '' : 'disabled'}></td>
-      <td>${esc(i.name)}</td><td>× ${i.quantity}</td>
+    ${Object.entries(groups).map(([c, items]) => `<div class="card"><h3>${CAT[c] || c} <span class="muted">${items.filter(i => i.packed).length}/${items.length}</span></h3>
+      <table class="items"><colgroup><col class="c-chk"><col><col class="c-qty"><col class="c-used"><col class="c-del"></colgroup>${items.map(i => `
+      <tr class="${i.packed ? 'packed' : ''}"><td><input type="checkbox" data-pack="${i.id}" ${i.packed ? 'checked' : ''} ${t.can_edit ? '' : 'disabled'}></td>
+      <td class="name">${esc(i.name)}</td><td class="qty">× ${i.quantity}</td>
       <td><select data-used="${i.id}"><option value="">знадобилось?</option><option value="true" ${i.used === true ? 'selected' : ''}>так</option><option value="false" ${i.used === false ? 'selected' : ''}>ні</option></select></td>
-      <td>${t.can_edit ? `<button class="link" data-del="${i.id}">видалити</button>` : ''}</td></tr>`).join('')}</table></div>`).join('')}
+      <td class="del">${t.can_edit ? `<button class="link" data-del="${i.id}">видалити</button>` : ''}</td></tr>`).join('')}</table></div>`).join('')}
     <div class="card"><h3>Спільний доступ</h3><div class="row"><input id="su" placeholder="Логін користувача">
       <label><input type="checkbox" id="se" checked> може редагувати</label><button class="primary" id="sb">Поділитися</button></div><p class="muted" id="sm"></p></div>`;
   back.onclick = () => show('trips');
@@ -145,7 +146,8 @@ async function renderWeather(t, filter) {
   box.innerHTML = `<div class="row" style="justify-content:space-between"><h3 style="margin:0">🌤️ Погода: ${esc(w.place.name)}${w.place.country ? ', ' + esc(w.place.country) : ''}</h3>
       <span class="muted">джерело: <a href="https://open-meteo.com/" target="_blank" rel="noopener">${esc(w.source)}</a></span></div>
     ${w.message ? `<p class="muted">${esc(w.message)}</p>` : ''}
-    ${w.days.length ? `<div class="wx-days">${w.days.map(d => `<div class="wx-day"><div class="muted">${fmtDay(d.date)}</div>
+    ${w.climate_note ? `<p class="wx-note">ℹ️ ${esc(w.climate_note)}</p>` : ''}
+    ${w.days.length ? `<div class="wx-days">${w.days.map(d => `<div class="wx-day ${d.kind === 'climate' ? 'climate' : ''}"><div class="muted">${fmtDay(d.date)}</div>${d.kind === 'climate' ? '<div class="wx-badge">орієнтовно</div>' : ''}
       <div class="wx-ico" title="${esc(d.description)}">${d.icon}</div><div><b>${deg(d.t_max)}</b> <span class="muted">${deg(d.t_min)}</span></div>
       <div class="muted">${esc(d.description)}</div><div class="muted">💧 ${d.precipitation_probability ?? '–'}% · 💨 ${d.wind_kmh == null ? '–' : Math.round(d.wind_kmh)} км/год</div></div>`).join('')}</div>` : ''}
     ${hints.length ? `<h4 style="margin:14px 0 6px">Варто взяти з огляду на погоду</h4>${hints.map((h, i) => `<div class="row"><span>${esc(h.name)}</span><span class="muted">— ${esc(h.reason)}</span>
