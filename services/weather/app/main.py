@@ -139,7 +139,8 @@ def packing_hints(days: list[Day]) -> list[Hint]:
     hints: list[Hint] = []
     t_min = min((d.t_min for d in days if d.t_min is not None), default=None)
     t_max = max((d.t_max for d in days if d.t_max is not None), default=None)
-    rainy = [d for d in days if (d.code in RAIN_CODES) or (d.precipitation_probability or 0) >= 50]
+    rainy = [d for d in days if d.code in RAIN_CODES
+             or (d.code not in SNOW_CODES and (d.precipitation_probability or 0) >= 50)]
     snowy = [d for d in days if d.code in SNOW_CODES]
     windy = [d for d in days if (d.wind_kmh or 0) >= 40]
     if rainy:

@@ -43,6 +43,13 @@ def test_forecast_for_trip_dates_and_hints():
     assert {"Парасолька", "Шапка і рукавички"} <= names
 
 
+def test_snow_is_not_rain():
+    days = [m.Day(date=TODAY, t_min=-5, t_max=-1, precipitation_mm=3, precipitation_probability=90, wind_kmh=10,
+                  code=73, description="Сніг", icon="🌨️")]
+    names = {h.name for h in m.packing_hints(days)}
+    assert "Парасолька" not in names and "Шапка і рукавички" in names
+
+
 def test_dates_beyond_horizon_and_cache():
     CALLS.clear()
     far = TODAY + timedelta(days=40)
