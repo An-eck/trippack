@@ -86,31 +86,66 @@ async function renderTrips(templates) {
   };
 }
 
+let hidePacked = false;
+const tripDays = t => t.start_date && t.end_date ? Math.max(1, Math.round((new Date(t.end_date) - new Date(t.start_date)) / 864e5) + 1) : 3;
+const ITEM_ROW = (i, canEdit) => `
+      <tr class="item ${i.packed ? 'packed' : ''}" data-row="${i.id}">
+      <td><span class="chk" role="checkbox" aria-checked="${i.packed}" data-pack="${i.id}" ${canEdit ? 'tabindex="0"' : 'aria-disabled="true"'}>✓</span></td>
+      <td class="name">${esc(i.name)}<span class="took">взято ✓</span></td><td class="qty">× ${i.quantity}</td>
+      <td><select data-used="${i.id}" title="Після поїздки: чи знадобилась річ"><option value="">знадобилось?</option><option value="true" ${i.used === true ? 'selected' : ''}>так</option><option value="false" ${i.used === false ? 'selected' : ''}>ні</option></select></td>
+      <td class="del">${canEdit ? `<button class="link" data-del="${i.id}">видалити</button>` : ''}</td></tr>`;
+
 async function renderTrip(id, filter = '') {
   const t = await call('packing', `/trips/${id}${filter ? '?category=' + filter : ''}`);
   const groups = {};
   t.items.forEach(i => (groups[i.category] = groups[i.category] || []).push(i));
+  const order = Object.keys(CAT).filter(c => groups[c]).concat(Object.keys(groups).filter(c => !CAT[c]));
   app.innerHTML = `<div class="card"><button class="link" id="back">← назад</button>
-    <h2>${esc(t.title)}</h2><div class="muted">${esc(t.destination)} · ${TYPES[t.trip_type]} · ${t.items_packed}/${t.items_total} спаковано</div>
-    <div class="bar"><div style="width:${t.progress}%"></div></div>
+    <h2>${esc(t.title)}</h2><div class="muted">${esc(t.destination)} · ${TYPES[t.trip_type]}${t.start_date ? ' · ' + t.start_date + (t.end_date ? ' — ' + t.end_date : '') : ''}</div>
+    <div class="pack-head"><div><span class="pack-big" id="pk-n">${t.items_packed}</span> з <span id="pk-t">${t.items_total}</span> речей уже у валізі</div>
+      <label class="switch"><input type="checkbox" id="hp" ${hidePacked ? 'checked' : ''}> показати лише те, що ще не взято</label></div>
+    <div class="bar big"><div id="pk-bar" style="width:${t.progress}%"></div></div>
+    <p class="muted" style="margin:8px 0 0">Натискайте на рядок, щоб позначити річ як взяту — вона підсвітиться зеленим.</p>
     <div class="row" style="margin-top:14px">Фільтр: <select id="flt"><option value="">усі категорії</option>${opts(CAT, filter)}</select>
-      ${t.can_edit ? `<button class="link" id="af">+ рекомендовані речі</button><button class="link" id="pa">спакувати все</button>` : ''}
+      ${t.can_edit ? `<button class="link" id="af">+ обов’язкові речі</button><button class="link" id="pa">спакувати все</button>` : ''}
       <button class="link" id="cp">копіювати для нової поїздки</button><button class="link" id="tpl">зберегти як шаблон</button></div>
     ${t.can_edit ? `<div class="row"><input id="in" placeholder="Річ"><select id="ic">${opts(CAT, 'other')}</select>
       <input id="iq" type="number" min="1" value="1" style="width:70px"><button class="primary" id="ia">Додати</button></div>` : ''}
     </div>
     <div class="card" id="wx"><h3>🌤️ Погода</h3><p class="muted">Завантажую прогноз…</p></div>
-    ${Object.entries(groups).map(([c, items]) => `<div class="card"><h3>${CAT[c] || c} <span class="muted">${items.filter(i => i.packed).length}/${items.length}</span></h3>
-      <table class="items"><colgroup><col class="c-chk"><col><col class="c-qty"><col class="c-used"><col class="c-del"></colgroup>${items.map(i => `
-      <tr class="${i.packed ? 'packed' : ''}"><td><input type="checkbox" data-pack="${i.id}" ${i.packed ? 'checked' : ''} ${t.can_edit ? '' : 'disabled'}></td>
-      <td class="name">${esc(i.name)}</td><td class="qty">× ${i.quantity}</td>
-      <td><select data-used="${i.id}"><option value="">знадобилось?</option><option value="true" ${i.used === true ? 'selected' : ''}>так</option><option value="false" ${i.used === false ? 'selected' : ''}>ні</option></select></td>
-      <td class="del">${t.can_edit ? `<button class="link" data-del="${i.id}">видалити</button>` : ''}</td></tr>`).join('')}</table></div>`).join('')}
+    <div id="lists" class="${hidePacked ? 'hide-packed' : ''}">
+    ${order.map(c => { const items = groups[c]; const done = items.filter(i => i.packed).length;
+      return `<div class="card cat ${done === items.length ? 'all-done' : ''}" data-cat="${c}"><h3>${CAT[c] || c} <span class="muted"><span class="cat-n">${done}</span>/${items.length}</span><span class="cat-done">усе взято 🎉</span></h3>
+      <table class="items"><colgroup><col class="c-chk"><col><col class="c-qty"><col class="c-used"><col class="c-del"></colgroup>${items.map(i => ITEM_ROW(i, t.can_edit)).join('')}</table></div>`; }).join('')
+      || '<div class="card"><p class="muted">Список порожній — додайте речі вручну або з підказок нижче.</p></div>'}
+    </div>
+    ${t.can_edit ? '<div class="card" id="more"><h3>Ще можна взяти</h3><p class="muted">Завантажую підказки…</p></div>' : ''}
     <div class="card"><h3>Спільний доступ</h3><div class="row"><input id="su" placeholder="Логін користувача">
       <label><input type="checkbox" id="se" checked> може редагувати</label><button class="primary" id="sb">Поділитися</button></div><p class="muted" id="sm"></p></div>`;
   back.onclick = () => show('trips');
   flt.onchange = () => renderTrip(id, flt.value);
-  document.querySelectorAll('[data-pack]').forEach(el => el.onchange = async () => { await call('packing', `/trips/${id}/items/${el.dataset.pack}`, { method: 'PATCH', body: { packed: el.checked } }); renderTrip(id, filter); });
+  hp.onchange = () => { hidePacked = hp.checked; document.getElementById('lists').classList.toggle('hide-packed', hidePacked); };
+
+  // позначка «взяла»: миттєво змінюємо вигляд, потім зберігаємо в packing-service
+  const counters = () => {
+    const rows = [...document.querySelectorAll('tr.item')], packed = rows.filter(r => r.classList.contains('packed')).length;
+    const total = filter ? t.items_total : rows.length, n = filter ? t.items_packed : packed;
+    if (!filter) { document.getElementById('pk-n').textContent = n; document.getElementById('pk-t').textContent = total;
+      document.getElementById('pk-bar').style.width = (total ? Math.round(100 * n / total) : 0) + '%'; }
+    document.querySelectorAll('.card.cat').forEach(card => { const r = [...card.querySelectorAll('tr.item')], d = r.filter(x => x.classList.contains('packed')).length;
+      card.querySelector('.cat-n').textContent = d; card.classList.toggle('all-done', d === r.length); });
+  };
+  const toggle = async row => {
+    if (!t.can_edit) return;
+    const itemId = row.dataset.row, now = !row.classList.contains('packed');
+    row.classList.toggle('packed', now); row.querySelector('.chk').setAttribute('aria-checked', now); counters();
+    try { await call('packing', `/trips/${id}/items/${itemId}`, { method: 'PATCH', body: { packed: now } }); }
+    catch (e) { row.classList.toggle('packed', !now); counters(); alert(e.message); }
+  };
+  document.querySelectorAll('tr.item').forEach(row => {
+    row.onclick = e => { if (e.target.closest('select, button')) return; toggle(row); };
+    row.querySelector('.chk').onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(row); } };
+  });
   document.querySelectorAll('[data-used]').forEach(el => el.onchange = async () => { if (el.value) await call('packing', `/trips/${id}/items/${el.dataset.used}`, { method: 'PATCH', body: { used: el.value === 'true' } }); });
   document.querySelectorAll('[data-del]').forEach(el => el.onclick = async () => { await call('packing', `/trips/${id}/items/${el.dataset.del}`, { method: 'DELETE' }); renderTrip(id, filter); });
   if (t.can_edit) {
@@ -118,11 +153,32 @@ async function renderTrip(id, filter = '') {
     document.getElementById('in').onblur = async () => { const v = in_().value; if (v) { const c = await call('catalog', `/classify?name=${encodeURIComponent(v)}`); ic.value = c.category; } };
     af.onclick = async () => { await call('packing', `/trips/${id}/autofill`, { method: 'POST' }); renderTrip(id, filter); };
     pa.onclick = async () => { await call('packing', `/trips/${id}/pack-all`, { method: 'POST' }); renderTrip(id, filter); };
+    renderMore(t, filter);
   }
   cp.onclick = async () => { const title = prompt('Назва нової поїздки', t.title + ' (копія)'); if (title) { const n = await call('packing', `/trips/${id}/copy`, { method: 'POST', body: { title, only_used: confirm('Копіювати лише речі, що знадобились?') } }); renderTrip(n.id); } };
   tpl.onclick = async () => { await call('packing', `/trips/${id}/save-as-template`, { method: 'POST' }); show('templates'); };
   renderWeather(t, filter);
   sb.onclick = async () => { try { const r = await call('packing', `/trips/${id}/shares`, { method: 'POST', body: { username: su.value, can_edit: se.checked } }); sm.textContent = `Доступ надано: ${r.username}`; } catch (e) { sm.textContent = e.message; } };
+}
+
+// ---------- «Ще можна взяти»: розширені рекомендації catalog-service ----------
+async function renderMore(t, filter) {
+  const box = document.getElementById('more'); if (!box) return;
+  let rec;
+  try { rec = await call('catalog', `/recommendations?trip_type=${t.trip_type}&days=${tripDays(t)}`); }
+  catch (e) { box.innerHTML = `<h3>Ще можна взяти</h3><p class="muted">${esc(e.message)}</p>`; return; }
+  const have = new Set(t.items.map(i => i.name.toLowerCase()));
+  const left = rec.items.filter(i => !have.has(i.name.toLowerCase()));
+  if (!left.length) { box.innerHTML = '<h3>Ще можна взяти</h3><p class="muted">Усі запропоновані речі вже у списку 👍</p>'; return; }
+  const groups = {}; left.forEach(i => (groups[i.category] = groups[i.category] || []).push(i));
+  box.innerHTML = `<h3>Ще можна взяти <span class="muted">${left.length} підказок для типу «${TYPES[t.trip_type]}»</span></h3>
+    ${Object.keys(CAT).filter(c => groups[c]).map(c => `<div class="more-row"><div class="more-cat">${CAT[c]}</div><div class="chips">${groups[c].map(i =>
+      `<button class="chip ${i.essential ? 'ess' : ''}" data-add="${esc(i.name)}" data-cat="${i.category}" data-q="${i.quantity}" title="${i.essential ? 'рекомендовано для цього типу поїздки' : 'за бажанням'}">+ ${esc(i.name)}${i.quantity > 1 ? ' ×' + i.quantity : ''}</button>`).join('')}</div></div>`).join('')}`;
+  box.querySelectorAll('[data-add]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    await call('packing', `/trips/${t.id}/items`, { method: 'POST', body: { name: b.dataset.add, category: b.dataset.cat, quantity: +b.dataset.q } });
+    renderTrip(t.id, filter);
+  });
 }
 const in_ = () => document.getElementById('in');
 

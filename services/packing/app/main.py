@@ -166,7 +166,7 @@ def days(t: Trip) -> int:
 def fetch_suggestions(t: Trip, token: str) -> list[dict]:
     """Синхронний запит до catalog-service (REST) — рекомендовані речі для типу поїздки."""
     try:
-        r = httpx.get(f"{CATALOG_URL}/recommendations", params={"trip_type": t.trip_type, "days": days(t)},
+        r = httpx.get(f"{CATALOG_URL}/recommendations", params={"trip_type": t.trip_type, "days": days(t), "essential_only": True},
                       headers={"Authorization": token}, timeout=3)
         r.raise_for_status()
         return r.json()["items"]

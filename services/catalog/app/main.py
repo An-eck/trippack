@@ -53,52 +53,162 @@ SEED_CATEGORIES = [("clothes", "Одяг", "👕"), ("tech", "Техніка", "
                    ("gear", "Спорядження", "🎒"), ("other", "Інше", "📦")]
 SEED_TYPES = [("beach", "Відпочинок на морі"), ("business", "Ділова поїздка"), ("hiking", "Похід"),
               ("ski", "Гірськолижний курорт"), ("city", "Міська поїздка"), ("camping", "Кемпінг")]
-SEED_ITEMS = {  # назва: (категорія, per_days, [типи поїздок])
-    "Паспорт": ("documents", 0, ["beach", "business", "hiking", "ski", "city", "camping"]),
-    "Квитки / бронювання": ("documents", 0, ["beach", "business", "ski", "city"]),
-    "Страховка": ("documents", 0, ["beach", "hiking", "ski", "camping"]),
-    "Банківська картка": ("documents", 0, ["beach", "business", "hiking", "ski", "city", "camping"]),
-    "Телефон і зарядка": ("tech", 0, ["beach", "business", "hiking", "ski", "city", "camping"]),
-    "Павербанк": ("tech", 0, ["hiking", "ski", "city", "camping"]),
-    "Ноутбук": ("tech", 0, ["business"]),
-    "Перехідник для розетки": ("tech", 0, ["business", "city", "beach"]),
-    "Футболка": ("clothes", 2, ["beach", "hiking", "city", "camping"]),
-    "Білизна": ("clothes", 1, ["beach", "business", "hiking", "ski", "city", "camping"]),
-    "Шкарпетки": ("clothes", 1, ["beach", "business", "hiking", "ski", "city", "camping"]),
-    "Купальник / плавки": ("clothes", 0, ["beach"]),
-    "Сорочка": ("clothes", 2, ["business"]),
-    "Костюм": ("clothes", 0, ["business"]),
-    "Термобілизна": ("clothes", 0, ["ski", "hiking"]),
-    "Гірськолижна куртка": ("clothes", 0, ["ski"]),
-    "Дощовик": ("clothes", 0, ["hiking", "camping", "city"]),
-    "Зубна щітка і паста": ("hygiene", 0, ["beach", "business", "hiking", "ski", "city", "camping"]),
-    "Сонцезахисний крем": ("hygiene", 0, ["beach", "ski", "hiking"]),
-    "Дезодорант": ("hygiene", 0, ["beach", "business", "city", "ski"]),
-    "Аптечка базова": ("medicine", 0, ["hiking", "camping", "ski", "beach"]),
-    "Пластирі": ("medicine", 0, ["hiking", "camping", "city"]),
-    "Намет": ("gear", 0, ["camping", "hiking"]),
-    "Спальник": ("gear", 0, ["camping", "hiking"]),
-    "Ліхтарик": ("gear", 0, ["camping", "hiking"]),
-    "Рюкзак": ("gear", 0, ["hiking", "camping"]),
-    "Маска для лиж": ("gear", 0, ["ski"]),
-    "Пляжний рушник": ("other", 0, ["beach"]),
-    "Сонцезахисні окуляри": ("other", 0, ["beach", "ski"]),
-    "Перекус у дорогу": ("food", 0, ["hiking", "camping", "city"]),
-    "Пляшка для води": ("food", 0, ["hiking", "camping", "ski"]),
+ALL = "beach! business! hiking! ski! city! camping!"
+# назва: (категорія, per_days, типи поїздок). «!» — обов'язкова річ (додається автозаповненням),
+# без «!» — необов'язкова (пропонується в блоці «Ще можна взяти»).
+SEED_ITEMS = {
+    # документи та гроші
+    "Паспорт": ("documents", 0, ALL),
+    "Закордонний паспорт": ("documents", 0, "beach business ski city"),
+    "Квитки / бронювання": ("documents", 0, "beach! business! ski! city! hiking camping"),
+    "Страховка": ("documents", 0, "beach! hiking! ski! camping! business city"),
+    "Банківська картка": ("documents", 0, ALL),
+    "Готівка": ("documents", 0, "beach! hiking! ski! camping! business city"),
+    "Посвідчення водія": ("documents", 0, "beach business hiking ski city camping"),
+    "Студентський квиток": ("documents", 0, "city beach ski"),
+    "Ski-pass / квиток на підйомники": ("documents", 0, "ski"),
+    "Копії документів": ("documents", 0, "beach business hiking ski city camping"),
+    # техніка
+    "Телефон і зарядка": ("tech", 0, ALL),
+    "Павербанк": ("tech", 0, "hiking! ski! city! camping! beach business"),
+    "Навушники": ("tech", 0, "beach business city ski"),
+    "Ноутбук": ("tech", 0, "business!"),
+    "Зарядка для ноутбука": ("tech", 0, "business!"),
+    "Перехідник для розетки": ("tech", 0, "business! city beach"),
+    "Подовжувач": ("tech", 0, "business city"),
+    "Фотоапарат": ("tech", 0, "beach hiking city ski"),
+    "Електронна книга": ("tech", 0, "beach camping city"),
+    "Смарт-годинник і зарядка": ("tech", 0, "hiking ski business city"),
+    "Кабель USB-C": ("tech", 0, ALL.replace("!", "")),
+    "Налобний ліхтарик": ("tech", 0, "hiking! camping!"),
+    # одяг
+    "Футболка": ("clothes", 2, "beach! hiking! city! camping! ski"),
+    "Білизна": ("clothes", 1, ALL),
+    "Шкарпетки": ("clothes", 1, ALL),
+    "Піжама": ("clothes", 0, "beach business city ski"),
+    "Джинси / штани": ("clothes", 4, "city! business camping ski"),
+    "Шорти": ("clothes", 3, "beach! city hiking camping"),
+    "Сукня / сарафан": ("clothes", 0, "beach city"),
+    "Светр / фліс": ("clothes", 0, "hiking! ski! camping! city business"),
+    "Куртка": ("clothes", 0, "city! business hiking camping"),
+    "Купальник / плавки": ("clothes", 0, "beach! ski"),
+    "Сорочка": ("clothes", 2, "business!"),
+    "Костюм": ("clothes", 0, "business!"),
+    "Краватка": ("clothes", 0, "business"),
+    "Термобілизна": ("clothes", 0, "ski! hiking!"),
+    "Гірськолижна куртка": ("clothes", 0, "ski!"),
+    "Гірськолижні штани": ("clothes", 0, "ski!"),
+    "Шапка і рукавички": ("clothes", 0, "ski! hiking city camping"),
+    "Баф / шарф": ("clothes", 0, "ski hiking city"),
+    "Дощовик": ("clothes", 0, "hiking! camping! city"),
+    "Вітровка": ("clothes", 0, "hiking camping beach"),
+    "Кепка / панама": ("clothes", 0, "beach! hiking city camping"),
+    "Трекінгові шкарпетки": ("clothes", 2, "hiking camping"),
+    # взуття
+    "Зручне взуття": ("clothes", 0, "city! business"),
+    "Туфлі": ("clothes", 0, "business!"),
+    "Шльопанці": ("clothes", 0, "beach! camping city"),
+    "Трекінгові черевики": ("clothes", 0, "hiking! camping"),
+    "Зимове взуття": ("clothes", 0, "ski!"),
+    "Капці для готелю": ("clothes", 0, "business city ski"),
+    # гігієна
+    "Зубна щітка і паста": ("hygiene", 0, ALL),
+    "Дезодорант": ("hygiene", 0, "beach! business! city! ski! hiking camping"),
+    "Шампунь і гель для душу": ("hygiene", 0, "beach business hiking ski city camping"),
+    "Сонцезахисний крем": ("hygiene", 0, "beach! ski! hiking! city camping"),
+    "Крем для рук / обличчя": ("hygiene", 0, "ski hiking city"),
+    "Гігієнічна помада": ("hygiene", 0, "ski hiking beach"),
+    "Гребінець": ("hygiene", 0, "beach business city ski"),
+    "Бритва": ("hygiene", 0, "beach business city ski camping"),
+    "Вологі серветки": ("hygiene", 0, "hiking! camping! beach city"),
+    "Антисептик для рук": ("hygiene", 0, "hiking camping city beach"),
+    "Рушник": ("hygiene", 0, "camping! hiking"),
+    "Косметичка": ("hygiene", 0, "beach business city"),
+    "Засіб від комарів": ("hygiene", 0, "camping! hiking! beach"),
+    "Беруші і маска для сну": ("hygiene", 0, "business city beach camping"),
+    # аптечка
+    "Аптечка базова": ("medicine", 0, "hiking! camping! ski! beach! city"),
+    "Пластирі": ("medicine", 0, "hiking! camping! city ski"),
+    "Знеболювальне": ("medicine", 0, "beach business hiking ski city camping"),
+    "Засіб від укачування": ("medicine", 0, "beach hiking city"),
+    "Засоби від шлунку": ("medicine", 0, "beach hiking camping city"),
+    "Еластичний бинт": ("medicine", 0, "hiking ski"),
+    "Особисті ліки": ("medicine", 0, ALL.replace("!", "")),
+    "Засіб після засмаги": ("medicine", 0, "beach"),
+    # їжа
+    "Перекус у дорогу": ("food", 0, "hiking! camping! city ski beach"),
+    "Пляшка для води": ("food", 0, "hiking! camping! ski! beach city"),
+    "Термос": ("food", 0, "ski hiking camping"),
+    "Енергетичні батончики": ("food", 0, "hiking ski camping"),
+    "Сухий пайок / консерви": ("food", 0, "camping! hiking"),
+    "Чай / кава в пакетиках": ("food", 0, "camping hiking business"),
+    # спорядження
+    "Рюкзак": ("gear", 0, "hiking! camping! city"),
+    "Намет": ("gear", 0, "camping! hiking"),
+    "Спальник": ("gear", 0, "camping! hiking"),
+    "Каремат": ("gear", 0, "camping! hiking"),
+    "Пальник і газ": ("gear", 0, "camping hiking"),
+    "Казанок / посуд": ("gear", 0, "camping! hiking"),
+    "Ніж / мультитул": ("gear", 0, "camping! hiking"),
+    "Сірники / запальничка": ("gear", 0, "camping! hiking"),
+    "Трекінгові палиці": ("gear", 0, "hiking"),
+    "Мотузка": ("gear", 0, "camping hiking"),
+    "Сміттєві пакети": ("gear", 0, "camping! hiking"),
+    "Маска для лиж": ("gear", 0, "ski!"),
+    "Шолом": ("gear", 0, "ski"),
+    "Маска / трубка для плавання": ("gear", 0, "beach"),
+    "Пляжна сумка": ("gear", 0, "beach"),
+    "Валіза / дорожня сумка": ("gear", 0, "beach business ski city"),
+    "Парасолька": ("other", 0, "city business"),
+    # інше
+    "Пляжний рушник": ("other", 0, "beach!"),
+    "Сонцезахисні окуляри": ("other", 0, "beach! ski! hiking city"),
+    "Подушка для шиї": ("other", 0, "beach business city ski"),
+    "Книга": ("other", 0, "beach camping"),
+    "Блокнот і ручка": ("other", 0, "business! city"),
+    "Візитівки": ("other", 0, "business"),
+    "Ключі від дому": ("other", 0, ALL),
+    "Пакет для брудних речей": ("other", 0, "beach hiking ski city camping"),
+    "Настільна гра / карти": ("other", 0, "camping beach"),
+    "Сумка-шопер": ("other", 0, "city beach"),
 }
 
 
+OBSOLETE = ["Ліхтарик"]   # замінено на «Налобний ліхтарик»
+
+
+def _parse_types(spec: str) -> list[tuple[str, bool]]:
+    return [(t.rstrip("!"), t.endswith("!")) for t in spec.split()]
+
+
 def seed():
+    """Ідемпотентне наповнення довідника: додає відсутні категорії, типи, речі та правила
+    й оновлює ознаку «обов'язкова» для правил із сидів. Речі, додані адміністратором, не змінюються."""
     db = SessionLocal()
     try:
-        if db.scalar(select(Category.code).limit(1)):
-            return
-        db.add_all(Category(code=c, title=t, icon=i) for c, t, i in SEED_CATEGORIES)
-        db.add_all(TripType(code=c, title=t) for c, t in SEED_TYPES)
+        for c, t, i in SEED_CATEGORIES:
+            if not db.get(Category, c):
+                db.add(Category(code=c, title=t, icon=i))
+        for c, t in SEED_TYPES:
+            if not db.get(TripType, c):
+                db.add(TripType(code=c, title=t))
         db.flush()
-        for name, (cat, per_days, types) in SEED_ITEMS.items():
-            it = CatalogItem(name=name, category=cat, per_days=per_days); db.add(it); db.flush()
-            db.add_all(Rule(trip_type=t, item_id=it.id, essential=cat in ("documents", "medicine") or t != "city") for t in types)
+        for name, (cat, per_days, spec) in SEED_ITEMS.items():
+            it = db.scalar(select(CatalogItem).where(CatalogItem.name == name))
+            if not it:
+                it = CatalogItem(name=name, category=cat, per_days=per_days); db.add(it); db.flush()
+            for t, essential in _parse_types(spec):
+                r = db.scalar(select(Rule).where(Rule.trip_type == t, Rule.item_id == it.id))
+                if r:
+                    r.essential = essential
+                else:
+                    db.add(Rule(trip_type=t, item_id=it.id, essential=essential))
+        for name in OBSOLETE:
+            it = db.scalar(select(CatalogItem).where(CatalogItem.name == name))
+            if it:
+                for r in db.scalars(select(Rule).where(Rule.item_id == it.id)):
+                    db.delete(r)
+                db.delete(it)
         db.commit()
     finally:
         db.close()

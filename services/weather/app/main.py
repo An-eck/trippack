@@ -204,8 +204,8 @@ def packing_hints(days: list[Day]) -> list[Hint]:
         hints.append(Hint(name="Светр / фліс", category="clothes", reason=f"прохолодно, до {t_min:.0f}°C"))
     if t_max is not None and t_max >= 25:
         hints.append(Hint(name="Сонцезахисний крем", category="hygiene", reason=f"спека до {t_max:.0f}°C"))
-        hints.append(Hint(name="Головний убір від сонця", category="clothes", reason="сонячно й жарко"))
-        hints.append(Hint(name="Пляшка для води", category="other", reason="пити більше в спеку"))
+        hints.append(Hint(name="Кепка / панама", category="clothes", reason="сонячно й жарко"))
+        hints.append(Hint(name="Пляшка для води", category="food", reason="пити більше в спеку"))
     if windy:
         hints.append(Hint(name="Вітровка", category="clothes", reason=f"вітер до {max(d.wind_kmh for d in windy):.0f} км/год"))
     return hints

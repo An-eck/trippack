@@ -24,7 +24,32 @@
   .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin-top:10px; } .bar div { height:100%; background:var(--ok); }
   table { width:100%; border-collapse:collapse; font-size:14px; } td, th { padding:8px; border-bottom:1px solid var(--line); text-align:left; }
   .tag { font-size:12px; padding:2px 8px; border-radius:10px; background:#eef1f6; color:var(--muted); }
-  .packed td { color:var(--muted); text-decoration:line-through; }
+  /* рядок речі: натискання = «взяла»; взяті речі підсвічуються зеленим */
+  tr.item { cursor:pointer; transition:background .15s; }
+  tr.item:hover { background:#f5f8ff; }
+  .chk { display:inline-flex; width:24px; height:24px; border:2px solid #c5ccd8; border-radius:7px; align-items:center; justify-content:center;
+         color:transparent; font-weight:700; font-size:14px; background:#fff; transition:all .15s; user-select:none; }
+  .chk:focus { outline:2px solid var(--accent); outline-offset:2px; }
+  .took { display:none; margin-left:10px; font-size:12px; font-weight:600; color:var(--ok); }
+  tr.item.packed { background:#e8f7ef; } tr.item.packed:hover { background:#dcf2e6; }
+  tr.item.packed .chk { background:var(--ok); border-color:var(--ok); color:#fff; }
+  tr.item.packed td.name { color:#1b6e47; text-decoration:line-through; text-decoration-color:rgba(27,110,71,.45); }
+  tr.item.packed .took { display:inline; }
+  tr.item.packed td.qty { color:#1b6e47; }
+  #lists.hide-packed tr.item.packed { display:none; }
+  #lists.hide-packed .card.cat.all-done table { display:none; }
+  .cat-done { display:none; margin-left:10px; font-size:13px; font-weight:600; color:var(--ok); }
+  .card.cat.all-done { border-color:#b7e4cb; } .card.cat.all-done .cat-done { display:inline; }
+  .pack-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:14px; }
+  .pack-big { font-size:26px; font-weight:700; color:var(--ok); }
+  .switch { font-size:14px; color:var(--muted); cursor:pointer; }
+  .bar.big { height:10px; border-radius:5px; }
+  .more-row { display:flex; gap:12px; padding:8px 0; border-top:1px solid var(--line); align-items:flex-start; }
+  .more-cat { width:110px; flex-shrink:0; font-size:14px; color:var(--muted); padding-top:5px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:16px; padding:5px 12px; font-size:13px; cursor:pointer; color:var(--ink); }
+  .chip:hover { border-color:var(--accent); color:var(--accent); }
+  .chip.ess { border-color:#c9d8fb; background:#f2f6ff; }
   .wx-days { display:flex; gap:10px; overflow-x:auto; padding:6px 0; }
   .wx-day { min-width:118px; border:1px solid var(--line); border-radius:10px; padding:10px; text-align:center; background:#fbfcfe; font-size:14px; }
   .wx-ico { font-size:30px; margin:4px 0; }
