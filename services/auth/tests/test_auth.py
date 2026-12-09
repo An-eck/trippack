@@ -34,3 +34,9 @@ def test_roles():
     client.post("/register", json={"email": "olia@example.com", "username": "olia", "password": "password123"})
     t = client.post("/login", json={"username": "olia", "password": "password123"}).json()
     assert client.get("/admin/users", headers={"Authorization": f"Bearer {t['access_token']}"}).status_code == 403
+
+
+def test_username_is_case_insensitive():
+    assert client.post("/login", json={"username": "Anna", "password": "password123"}).status_code == 200
+    r = client.post("/register", json={"email": "other@example.com", "username": "ANNA", "password": "password123"})
+    assert r.status_code == 409   # «ANNA» і «anna» — той самий логін

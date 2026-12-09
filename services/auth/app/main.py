@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import Depends, FastAPI, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import Boolean, DateTime, Integer, String, select
+from sqlalchemy import Boolean, DateTime, Integer, String, func, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .db import Base, engine, get_db
@@ -128,7 +128,7 @@ def startup():
 
 @app.post("/register", response_model=UserOut, status_code=201, tags=["auth"])
 def register(data: RegisterIn, db: Session = Depends(get_db)):
-    if db.scalar(select(User).where((User.email == data.email) | (User.username == data.username))):
+    if db.scalar(select(User).where((func.lower(User.email) == data.email.lower()) | (func.lower(User.username) == data.username.lower()))):
         raise HTTPException(status.HTTP_409_CONFLICT, "User with this email or username already exists")
     first_user = db.scalar(select(User.id).limit(1)) is None
     user = User(email=data.email, username=data.username, full_name=data.full_name,
@@ -141,7 +141,8 @@ def register(data: RegisterIn, db: Session = Depends(get_db)):
 
 @app.post("/login", response_model=TokenPair, tags=["auth"])
 def login(data: LoginIn, db: Session = Depends(get_db)):
-    user = db.scalar(select(User).where(User.username == data.username))
+    # логін без урахування регістру: «Anna» == «anna»
+    user = db.scalar(select(User).where(func.lower(User.username) == data.username.strip().lower()))
     if not user or not verify_password(data.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid username or password")
     if not user.is_active:
@@ -195,7 +196,7 @@ def update_me(data: ProfileUpdate, user: CurrentUser = Depends(get_current_user)
 @app.get("/users/lookup/{username}", tags=["profile"])
 def lookup(username: str, _: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
     """Пошук користувача за логіном — потрібен для спільного доступу до списків."""
-    u = db.scalar(select(User).where(User.username == username, User.is_active.is_(True)))
+    u = db.scalar(select(User).where(func.lower(User.username) == username.lower(), User.is_active.is_(True)))
     if not u:
         raise HTTPException(404, "User not found")
     return {"id": u.id, "username": u.username, "full_name": u.full_name}

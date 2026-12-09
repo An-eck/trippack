@@ -20,7 +20,7 @@ async function call(service, path, { method = 'GET', body } = {}, retry = true) 
   }
   if (r.status === 204) return null;
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Помилка запиту');
+  if (!r.ok) throw new Error(typeof data.detail === 'string' ? data.detail : (r.status === 422 ? 'Некоректні дані (422)' : 'Помилка запиту'));
   return data;
 }
 function saveTokens(t) { tokens = t; try { sessionStorage.setItem('tp_tokens', JSON.stringify(t)); } catch (e) {} }
@@ -31,24 +31,33 @@ function logout() {
 }
 
 // ---------- автентифікація ----------
+const AUTH_ERR = m => ({
+  'Invalid username or password': 'Невірний логін або пароль. Логін — це те, що ви вказали в полі «Логін» при реєстрації (не email).',
+  'User with this email or username already exists': 'Користувач з таким логіном або email уже є — спробуйте увійти.',
+}[m] || (/422|value|string|pattern|password/i.test(m) ? 'Перевірте поля: email у форматі name@mail.com, логін — латиниця/цифри (від 3 символів), пароль — від 8 символів.' : m));
 function renderLogin(msg = '') {
   document.getElementById('nav').classList.add('hidden'); document.getElementById('user').textContent = '';
   app.innerHTML = `<div class="card" style="max-width:420px;margin:40px auto">
-    <h2>Вхід</h2><div class="row"><input id="lu" placeholder="Логін"></div>
-    <div class="row"><input id="lp" type="password" placeholder="Пароль"></div>
-    <div class="row"><button class="primary" id="bl">Увійти</button></div>
-    <hr><h3>Реєстрація</h3>
-    <div class="row"><input id="re" placeholder="Email"><input id="ru" placeholder="Логін"></div>
-    <div class="row"><input id="rn" placeholder="Ім'я"><input id="rp" type="password" placeholder="Пароль (від 8 символів)"></div>
-    <div class="row"><button class="primary" id="br">Зареєструватися</button></div><p class="error">${esc(msg)}</p></div>`;
-  document.getElementById('bl').onclick = async () => {
-    try { saveTokens(await call('auth', '/login', { method: 'POST', body: { username: lu.value, password: lp.value } })); start(); }
-    catch (e) { renderLogin(e.message); }
+    <form id="fl" autocomplete="on"><h2>Вхід</h2>
+    <div class="row"><input id="lu" name="username" autocomplete="username" placeholder="Логін" required></div>
+    <div class="row"><input id="lp" name="password" type="password" autocomplete="current-password" placeholder="Пароль" required></div>
+    <div class="row"><button class="primary" type="submit">Увійти</button></div></form>
+    <hr><form id="fr" autocomplete="on"><h3>Реєстрація</h3>
+    <div class="row"><input id="re" type="email" name="email" autocomplete="email" placeholder="Email" required>
+      <input id="ru" name="new-username" autocomplete="off" placeholder="Логін (латиницею)" required></div>
+    <div class="row"><input id="rn" name="name" autocomplete="name" placeholder="Ім'я">
+      <input id="rp" name="new-password" type="password" autocomplete="new-password" placeholder="Пароль (від 8 символів)" required></div>
+    <div class="row"><button class="primary" type="submit">Зареєструватися</button></div></form>
+    <p class="error">${esc(msg)}</p></div>`;
+  fl.onsubmit = async e => { e.preventDefault();
+    try { saveTokens(await call('auth', '/login', { method: 'POST', body: { username: lu.value.trim(), password: lp.value } })); start(); }
+    catch (err) { renderLogin(AUTH_ERR(err.message)); }
   };
-  document.getElementById('br').onclick = async () => {
-    try { await call('auth', '/register', { method: 'POST', body: { email: re.value, username: ru.value, full_name: rn.value, password: rp.value } });
-      saveTokens(await call('auth', '/login', { method: 'POST', body: { username: ru.value, password: rp.value } })); start(); }
-    catch (e) { renderLogin(e.message); }
+  fr.onsubmit = async e => { e.preventDefault();
+    const u = ru.value.trim();
+    try { await call('auth', '/register', { method: 'POST', body: { email: re.value.trim(), username: u, full_name: rn.value.trim(), password: rp.value } });
+      saveTokens(await call('auth', '/login', { method: 'POST', body: { username: u, password: rp.value } })); start(); }
+    catch (err) { renderLogin(AUTH_ERR(err.message)); }
   };
 }
 
