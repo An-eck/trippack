@@ -12,6 +12,9 @@ spec:
           image: trippack/gateway:1.0
           imagePullPolicy: IfNotPresent
           ports: [{ containerPort: 80 }]
+          env:
+            # у кластері nginx-резолвер не використовує search-домени, тому імена сервісів — повні
+            - { name: SVC_SUFFIX, value: .trippack.svc.cluster.local }
           readinessProbe: { httpGet: { path: /, port: 80 }, periodSeconds: 10 }
           resources: { requests: { cpu: 25m, memory: 32Mi }, limits: { memory: 128Mi } }
 ---
