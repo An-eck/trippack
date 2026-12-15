@@ -1,0 +1,27 @@
+# Власники коду TripPack (команда гр. ІТШІ-23-1).
+# Рев'ю від власника обов'язкове для змін у його каталозі.
+# УВАГА: @VINNIKOV_GITHUB і @RADCHENKO_GITHUB замінити на реальні GitHub-логіни.
+
+# за замовчуванням — тімлід (Разумовська А. С.)
+*                               @An-eck
+
+# сервіси
+/services/auth/                 @An-eck
+/services/_common/              @An-eck
+/services/packing/              @VINNIKOV_GITHUB
+/services/analytics/            @VINNIKOV_GITHUB
+/services/catalog/              @RADCHENKO_GITHUB
+/services/weather/              @RADCHENKO_GITHUB
+
+# інфраструктура
+/gateway/                       @An-eck
+/infra/                         @An-eck
+/docker-compose.yml             @An-eck
+/k8s/                           @An-eck
+/k8s/11-packing.yaml            @VINNIKOV_GITHUB @An-eck
+/k8s/13-analytics.yaml          @VINNIKOV_GITHUB @An-eck
+/k8s/12-catalog.yaml            @RADCHENKO_GITHUB @An-eck
+/k8s/14-weather.yaml            @RADCHENKO_GITHUB @An-eck
+
+# фронтенд: один файл ділять усі троє
+/frontend/                      @An-eck @VINNIKOV_GITHUB @RADCHENKO_GITHUB

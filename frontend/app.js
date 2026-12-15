@@ -135,7 +135,7 @@ async function renderTrip(id, filter = '') {
   flt.onchange = () => renderTrip(id, flt.value);
   hp.onchange = () => { hidePacked = hp.checked; document.getElementById('lists').classList.toggle('hide-packed', hidePacked); };
 
-  // позначка «взяла»: миттєво змінюємо вигляд, потім зберігаємо в packing-service
+  // позначка «взято»: миттєво змінюємо вигляд, потім зберігаємо в packing-service
   const counters = () => {
     const rows = [...document.querySelectorAll('tr.item')], packed = rows.filter(r => r.classList.contains('packed')).length;
     const total = filter ? t.items_total : rows.length, n = filter ? t.items_packed : packed;
