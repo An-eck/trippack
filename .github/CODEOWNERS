@@ -9,8 +9,8 @@
 /services/_common/              @An-eck
 /services/packing/              @ivanvinnikoff
 /services/analytics/            @ivanvinnikoff
-/services/catalog/              @RADCHENKO_GITHUB
-/services/weather/              @RADCHENKO_GITHUB
+/services/catalog/              @aleexeyy
+/services/weather/              @aleexeyy
 
 # інфраструктура
 /gateway/                       @An-eck
@@ -19,8 +19,8 @@
 /k8s/                           @An-eck
 /k8s/11-packing.yaml            @ivanvinnikoff @An-eck
 /k8s/13-analytics.yaml          @ivanvinnikoff @An-eck
-/k8s/12-catalog.yaml            @RADCHENKO_GITHUB @An-eck
-/k8s/14-weather.yaml            @RADCHENKO_GITHUB @An-eck
+/k8s/12-catalog.yaml            @aleexeyy @An-eck
+/k8s/14-weather.yaml            @aleexeyy @An-eck
 
 # фронтенд: один файл ділять усі троє
-/frontend/                      @An-eck @ivanvinnikoff @RADCHENKO_GITHUB
+/frontend/                      @An-eck @ivanvinnikoff @aleexeyy
