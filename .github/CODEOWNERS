@@ -8,8 +8,8 @@
 # сервіси
 /services/auth/                 @An-eck
 /services/_common/              @An-eck
-/services/packing/              @VINNIKOV_GITHUB
-/services/analytics/            @VINNIKOV_GITHUB
+/services/packing/              @ivanvinnikoff
+/services/analytics/            @ivanvinnikoff
 /services/catalog/              @RADCHENKO_GITHUB
 /services/weather/              @RADCHENKO_GITHUB
 
@@ -18,10 +18,10 @@
 /infra/                         @An-eck
 /docker-compose.yml             @An-eck
 /k8s/                           @An-eck
-/k8s/11-packing.yaml            @VINNIKOV_GITHUB @An-eck
-/k8s/13-analytics.yaml          @VINNIKOV_GITHUB @An-eck
+/k8s/11-packing.yaml            @ivanvinnikoff @An-eck
+/k8s/13-analytics.yaml          @ivanvinnikoff @An-eck
 /k8s/12-catalog.yaml            @RADCHENKO_GITHUB @An-eck
 /k8s/14-weather.yaml            @RADCHENKO_GITHUB @An-eck
 
 # фронтенд: один файл ділять усі троє
-/frontend/                      @An-eck @VINNIKOV_GITHUB @RADCHENKO_GITHUB
+/frontend/                      @An-eck @ivanvinnikoff @RADCHENKO_GITHUB
